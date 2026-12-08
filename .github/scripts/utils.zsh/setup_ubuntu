@@ -41,6 +41,7 @@ if (( ! (${skips[(Ie)all]} + ${skips[(Ie)deps]}) )) {
   sudo apt-get install ${apt_args} \
     build-essential \
     curl \
+    extra-cmake-modules \
     libavcodec-dev \
     libavformat-dev \
     libavutil-dev \
@@ -81,7 +82,7 @@ if (( ! (${skips[(Ie)all]} + ${skips[(Ie)deps]}) )) {
       -DCMAKE_BUILD_TYPE=Release \
       -DOBS_CMAKE_VERSION:STRING=3.0.0 \
       -DOBS_VERSION_OVERRIDE:STRING="${obs_ver}" \
-      -DENABLE_PLUGINS=OFF \
+      -DENABLE_CORE_MODULES=OFF \
       -DENABLE_FRONTEND=OFF \
       -DENABLE_SCRIPTING=OFF \
       -DENABLE_HEVC=OFF \
