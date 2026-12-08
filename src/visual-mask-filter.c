@@ -33,6 +33,22 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #define M_PI 3.14159265358979323846
 #endif
 
+#if LIBOBS_API_VER >= MAKE_SEMANTIC_VERSION(33, 0, 0)
+typedef gs_image_file_ex_t visual_mask_image_t;
+#define vm_image_init(img, path) gs_image_file_ex_init((img), (path), GS_IMAGE_ALPHA_STRAIGHT)
+#define vm_image_free(img) gs_image_file_ex_free((img))
+#define vm_image_init_texture(img) gs_image_file_ex_init_texture((img))
+#define vm_image_tick(img, dt) gs_image_file_ex_tick((img), (dt))
+#define vm_image_update_texture(img) gs_image_file_ex_update_texture((img))
+#else
+typedef gs_image_file4_t visual_mask_image_t;
+#define vm_image_init(img, path) gs_image_file4_init((img), (path), GS_IMAGE_ALPHA_STRAIGHT)
+#define vm_image_free(img) gs_image_file4_free((img))
+#define vm_image_init_texture(img) gs_image_file4_init_texture((img))
+#define vm_image_tick(img, dt) gs_image_file4_tick((img), (dt))
+#define vm_image_update_texture(img) gs_image_file4_update_texture((img))
+#endif
+
 enum visual_mask_shape {
 	MASK_SHAPE_ROUNDED_RECT = 0,
 	MASK_SHAPE_CIRCLE = 1,
@@ -165,7 +181,7 @@ struct visual_mask_filter {
 	time_t image_timestamp;
 	float image_check_elapsed;
 	uint64_t last_anim_time;
-	gs_image_file_ex_t mask_image;
+	visual_mask_image_t mask_image;
 	int image_fit;
 	int image_channel;
 	float image_scale;
@@ -194,7 +210,7 @@ static time_t get_file_mtime(const char *path)
 static void unload_mask_image(struct visual_mask_filter *filter)
 {
 	obs_enter_graphics();
-	gs_image_file_ex_free(&filter->mask_image);
+	vm_image_free(&filter->mask_image);
 	obs_leave_graphics();
 }
 
@@ -204,12 +220,12 @@ static void load_mask_image(struct visual_mask_filter *filter)
 
 	if (filter->image_path && *filter->image_path) {
 		filter->image_timestamp = get_file_mtime(filter->image_path);
-		gs_image_file_ex_init(&filter->mask_image, filter->image_path, GS_IMAGE_ALPHA_STRAIGHT);
+		vm_image_init(&filter->mask_image, filter->image_path);
 		filter->image_check_elapsed = 0.0f;
 		filter->last_anim_time = 0;
 
 		obs_enter_graphics();
-		gs_image_file_ex_init_texture(&filter->mask_image);
+		vm_image_init_texture(&filter->mask_image);
 		obs_leave_graphics();
 	}
 }
@@ -578,9 +594,9 @@ static void visual_mask_tick(void *data, float seconds)
 		if (!filter->last_anim_time)
 			filter->last_anim_time = cur_time;
 
-		gs_image_file_ex_tick(&filter->mask_image, cur_time - filter->last_anim_time);
+		vm_image_tick(&filter->mask_image, cur_time - filter->last_anim_time);
 		obs_enter_graphics();
-		gs_image_file_ex_update_texture(&filter->mask_image);
+		vm_image_update_texture(&filter->mask_image);
 		obs_leave_graphics();
 
 		filter->last_anim_time = cur_time;
