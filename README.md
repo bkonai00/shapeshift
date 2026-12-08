@@ -1,41 +1,104 @@
-# ShapeShift (`shapeshift`) for OBS Studio 33
+# ShapeShift
 
-**ShapeShift** is a GPU-accelerated video filter plugin for **OBS Studio 33+** (`33.0.3`) that lets you apply advanced visual masks to your webcam, video sources, or stream elements beyond standard rectangular cropping.
+[![OBS Studio](https://img.shields.io/badge/OBS%20Studio-33.0%2B-302E31?logo=obsstudio&logoColor=white)](https://obsproject.com/)
+[![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](LICENSE)
+[![Build & Release](https://github.com/bkonai00/shapeshift/actions/workflows/push.yaml/badge.svg)](https://github.com/bkonai00/shapeshift/actions/workflows/push.yaml)
 
-## Features
+**ShapeShift** is a GPU-accelerated video filter plugin for **OBS Studio 33+** that lets you shape, frame, and stylize webcams, video sources, media sources, and scenes—far beyond standard rectangular cropping.
 
-- **Rounded Rectangle** — Smooth rounded edges with either a unified corner radius or independent Top-Left, Top-Right, Bottom-Right, and Bottom-Left radii.
-- **Circle / Ellipse** — Crisp circular facecams (`Lock 1:1 Aspect`) or stretched elliptical cutouts.
-- **Diagonal Cut / Ribbon** — Slice any angle across a source for dynamic side-by-side layouts, or switch to **Ribbon / Dual-Edge Strip** for angled banners.
-- **Polygon & Star** — 3 to 12 sides (triangle, diamond, hexagon, octagon, etc.) with optional **Star Shape** inner radius and corner rounding.
-- **Arch / Camera Portal** — Rounded-top portal frame ideal for facecams.
-- **Heart & Squircle** — Smooth superellipse (squircle) and heart silhouettes.
-- **Custom Image Mask** — Load any PNG/JPG/WebP/GIF/TGA overlay mask (including starter masks in `data/masks/`) using Alpha, Luminance, or RGB channels with Stretch/Contain/Cover fitting and live file auto-reload.
-- **Edge Feathering, Invert & Frame Border** — Anti-aliased smooth edges, mask inversion, adjustable outside opacity, and an optional inner/centered/outer colored border.
+---
 
-## Usage in OBS Studio 33
+## Highlights
 
-1. Right-click any source (e.g. **Video Capture Device**) -> **Filters**.
+- **Smooth Anti-Aliased Edges** — Signed-distance-field (SDF) shader rendering keeps edges crisp at any canvas resolution (720p, 1080p, 4K, vertical).
+- **8 Mask Modes** — Rounded Rectangle, Circle/Ellipse, Diagonal Cut/Ribbon, Polygon/Star, Arch, Heart, Squircle, and Custom Image Masks.
+- **Built-in Frame Borders** — Add Inner, Centered, or Outer colored borders directly around any shape without needing separate overlay graphics.
+- **Cross-Platform** — Native builds for **Windows (x64)**, **macOS (Universal: Apple Silicon + Intel)**, and **Linux (OBS 33)**.
+
+---
+
+## Mask Shapes & Features
+
+| Shape | Key Controls |
+| :--- | :--- |
+| **Rounded Rectangle** | Unified corner radius or independent **Top-Left / Top-Right / Bottom-Right / Bottom-Left** radii, size, position, rotation |
+| **Circle / Ellipse** | **Lock 1:1 Aspect** for perfect circular facecams, or stretch freely into ovals |
+| **Diagonal Cut / Ribbon** | Arbitrary cut angle (`-180°` to `+180°`), position offset, and **Ribbon / Dual-Edge Strip** mode |
+| **Polygon / Star** | `3–12` sides (triangle, diamond, hexagon, octagon, etc.), **Star Shape** inner radius ratio, corner roundness |
+| **Arch / Camera Portal** | Rounded-top portal silhouette with adjustable bottom corner rounding |
+| **Heart** | Analytic smooth heart silhouette with aspect and rotation controls |
+| **Squircle** | Superellipse frame with adjustable curvature (`1.5`–`8.0`) |
+| **Custom Image Mask** | Load any `PNG`, `JPG`, `WebP`, `GIF`, or `TGA` mask (`Alpha`, `Luminance`, `R`, `G`, `B`), **Stretch / Fit / Cover** scaling, threshold, and live auto-reload when edited on disk |
+
+### Global Styling Controls
+- **Edge Feather / Softness (px)** — Smoothly blend your camera or source into your layout.
+- **Invert Mask** — Flip inside/outside to punch shaped cutouts out of overlays or backgrounds.
+- **Outside Opacity (%)** — Keep the masked-out region subtly visible instead of fully transparent.
+- **Add Frame Border** — Inner, Centered, or Outer outline with adjustable width and RGBA color.
+
+### Starter Mask Templates
+Three ready-to-use PNG templates are bundled in [`data/masks/`](data/masks):
+- `camera_notched_frame.png` — Chamfered futuristic camera frame
+- `diagonal_split_corner.png` — Clean diagonal corner split
+- `badge_shield.png` — Crest/shield facecam silhouette
+
+---
+
+## Installation (OBS Studio 33+)
+
+Download the latest release from [**Releases**](https://github.com/bkonai00/shapeshift/releases):
+
+### Windows (`windows-installer.zip` or `windows.zip`)
+- **MSI Installer (Recommended):** Extract `windows-installer.zip` and run `shapeshift-<version>-windows-x64.msi`. Installs to `C:\ProgramData\obs-studio\plugins\shapeshift\`.
+- **Portable / Manual:** Extract `windows.zip` and copy the `shapeshift` folder into `C:\ProgramData\obs-studio\plugins\` (or `<OBS Portable>\obs-studio\plugins\`).
+
+### macOS (`macos-universal.zip`)
+- Extract `macos-universal.zip` and run `shapeshift-<version>-macos-universal.pkg` (supports both **Apple Silicon** and **Intel** Macs).
+- Manual install: place `shapeshift.plugin` in `~/Library/Application Support/obs-studio/plugins/`.
+
+### Linux (`OBS33-linux.zip`)
+- **Debian / Ubuntu:** Extract `OBS33-linux.zip` and install the `.deb` package:
+  ```bash
+  sudo apt install ./shapeshift-*-x86_64*.deb
+  ```
+- **Tarball:** Extract the `.tar.xz` archive into `/usr/` (uses OBS 33's `obs-modules/plugins` layout).
+
+> **Note:** Restart OBS Studio after installing.
+
+---
+
+## Quick Start in OBS
+
+1. Right-click your webcam (**Video Capture Device**) or any video source in **Sources** and choose **Filters**.
 2. Under **Effect Filters**, click **+** and select **ShapeShift**.
-3. Pick a **Mask Shape**, adjust position, size, rotation, edge softness, and optional border.
+3. Pick a **Mask Shape** (for example, **Circle / Ellipse** with **Lock 1:1 Aspect**, or **Diagonal Cut / Ribbon**) and adjust the sliders in real time.
 
-## Packaging & Release Bundles (OBS Studio 33)
+---
 
-This repository is configured with OBS Studio `33.0.3` (`obs-deps` `2026-10-23`), OBS 33 `manifest.json`, and GitHub Actions CI workflows (`.github/workflows/`) that build and bundle all four release archives:
+## Building from Source
 
-- **`windows-installer.zip`**: Contains `shapeshift-<version>-windows-x64.msi` (WiX v5 `.msi` installer that installs to `%ProgramData%\obs-studio\plugins\shapeshift`).
-- **`windows.zip`**: Portable OBS 33 Windows plugin folder (`shapeshift/shapeshift.dll` + `shapeshift/data/`).
-- **`macos-universal.zip`**: Universal (Apple Silicon + Intel) macOS `.pkg` installer and `.plugin` bundle (`shapeshift.plugin`).
-- **`OBS33-linux.zip`**: Ubuntu/Linux `.deb` package and `.tar.xz` archive using OBS 33's `obs-modules/plugins` layout.
+ShapeShift follows the official OBS 33 CMake preset structure ([`buildspec.json`](buildspec.json) targets OBS `33.0.3` and `obs-deps` `2026-10-23`).
 
-## Building via GitHub Actions
+- **Windows (x64):**
+  ```powershell
+  cmake --preset windows-x64
+  cmake --build --preset windows-x64 --config RelWithDebInfo
+  ```
+- **macOS (Universal):**
+  ```zsh
+  cmake --preset macos
+  cmake --build --preset macos --config RelWithDebInfo
+  ```
+- **Ubuntu / Linux:**
+  ```bash
+  cmake --preset ubuntu-x86_64
+  cmake --build --preset ubuntu-x86_64 --config RelWithDebInfo
+  ```
 
-1. Initialize a Git repository in this folder and push to GitHub (`main` or `master` branch, or push a version tag such as `1.0.0` to draft a GitHub Release automatically):
-   ```bash
-   git init -b main
-   git add .
-   git commit -m "Initial OBS 33 ShapeShift plugin"
-   git remote add origin https://github.com/bkonai00/shapeshift.git
-   git push -u origin main
-   ```
-2. Open the **Actions** tab on GitHub (or run **Dispatch -> build**) and download `windows-installer`, `windows`, `macos-universal`, and `OBS33-linux` from the workflow artifacts (or from the drafted Release when pushing a semver tag like `1.0.0`).
+Automated cross-platform builds and release archives are configured under [`.github/workflows/`](.github/workflows).
+
+---
+
+## License
+
+ShapeShift is licensed under the **GNU General Public License v2.0** — see [LICENSE](LICENSE) for full details.
