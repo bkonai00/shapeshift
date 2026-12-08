@@ -35,7 +35,7 @@ This repository is configured with OBS Studio `33.0.3` (`obs-deps` `2026-10-23`)
    git init -b main
    git add .
    git commit -m "Initial OBS 33 ShapeShift plugin"
-   git remote add origin https://github.com/<your-user>/shapeshift.git
+   git remote add origin https://github.com/bkonai00/shapeshift.git
    git push -u origin main
    ```
 2. Open the **Actions** tab on GitHub (or run **Dispatch -> build**) and download `windows-installer`, `windows`, `macos-universal`, and `OBS33-linux` from the workflow artifacts (or from the drafted Release when pushing a semver tag like `1.0.0`).

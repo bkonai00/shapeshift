@@ -3,15 +3,15 @@
     "id": "8e4d7b2a-9c51-4e6a-b4f2-1f6d8e3c7a90",
     "version": "1.0.0",
     "authors": [
-        "XdCast"
+        "bkonai00"
     ],
     "name": "shapeshift",
     "description": "ShapeShift applies advanced visual masks to webcams, video sources, and stream elements beyond standard rectangular cropping.",
     "long_description": "ShapeShift is a GPU-accelerated OBS Studio 33 video filter plugin that changes the visible shape and boundaries of your OBS sources. Create circular facecams, rounded rectangles with independent corner radii, diagonal cuts, angled ribbons, polygons, stars, arches, hearts, squircles, and custom image/overlay masks with smooth edge feathering and optional frame borders.",
     "urls": {
-        "repository": "https://github.com/xdcast/shapeshift",
-        "website": "https://github.com/xdcast/shapeshift",
-        "support": "https://github.com/xdcast/shapeshift/issues"
+        "repository": "https://github.com/bkonai00/shapeshift",
+        "website": "https://github.com/bkonai00/shapeshift",
+        "support": "https://github.com/bkonai00/shapeshift/issues"
     },
     "has_banner": false,
     "has_icon": false

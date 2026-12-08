@@ -1,4 +1,4 @@
-autoload -Uz log_error log_status log_info mkcd
+autoload -Uz log_error log_status log_info log_group mkcd
 
 if (( ! ${+project_root} )) {
   log_error "'project_root' not set. Please set before running ${0}."
@@ -40,27 +40,56 @@ if (( ! (${skips[(Ie)all]} + ${skips[(Ie)deps]}) )) {
 
   sudo apt-get install ${apt_args} \
     build-essential \
+    curl \
+    libavcodec-dev \
+    libavformat-dev \
+    libavutil-dev \
+    libdrm-dev \
+    libegl-dev \
+    libgl-dev \
     libgles2-mesa-dev \
+    libglib2.0-dev \
+    libjansson-dev \
     libsimde-dev \
-    obs-studio
+    libswresample-dev \
+    libswscale-dev \
+    libx11-dev \
+    libx11-xcb-dev \
+    libxcb-xinput-dev \
+    libxcb1-dev \
+    obs-studio \
+    uthash-dev \
+    uuid-dev \
+    zlib1g-dev
 
-  local -a _qt_packages=()
-
-  if (( QT_VERSION == 5 )) {
-    _qt_packages+=(
-      qtbase5-dev${suffix}
-      libqt5svg5-dev${suffix}
-      qtbase5-private-dev${suffix}
-      libqt5x11extras5-dev${suffix}
-    )
-  } else {
-    _qt_packages+=(
-      qt6-base-dev${suffix}
-      libqt6svg6-dev${suffix}
-      qt6-base-private-dev${suffix}
-    )
+  if [[ ! -f /usr/lib/x86_64-linux-gnu/cmake/libobs/libobsConfig.cmake && ! -f /usr/lib/cmake/libobs/libobsConfig.cmake && ! -d ${project_root}/.deps/include/obs ]] {
+    log_info 'System libobs CMake config not found; building OBS 33.0.3 libobs Development headers...'
+    local obs_ver obs_hash
+    read -r obs_ver obs_hash <<< "$(jq -r '.dependencies["obs-studio"] | "\(.version) \(.hashes.macos)"' ${project_root}/buildspec.json)"
+    mkdir -p ${project_root}/.deps
+    local obs_tar="${project_root}/.deps/obs-studio-${obs_ver}.tar.gz"
+    if [[ ! -f ${obs_tar} ]] {
+      curl -fsSL -o "${obs_tar}" "https://github.com/obsproject/obs-studio/archive/refs/tags/${obs_ver}.tar.gz"
+    }
+    print "${obs_hash}  ${obs_tar}" | sha256sum -c -
+    if [[ ! -d ${project_root}/.deps/obs-studio-${obs_ver} ]] {
+      tar -xzf "${obs_tar}" -C "${project_root}/.deps"
+    }
+    cmake -S "${project_root}/.deps/obs-studio-${obs_ver}" \
+      -B "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" \
+      -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DOBS_CMAKE_VERSION:STRING=3.0.0 \
+      -DOBS_VERSION_OVERRIDE:STRING="${obs_ver}" \
+      -DENABLE_PLUGINS=OFF \
+      -DENABLE_FRONTEND=OFF \
+      -DENABLE_SCRIPTING=OFF \
+      -DENABLE_HEVC=OFF \
+      -DENABLE_PULSEAUDIO=OFF \
+      -DENABLE_WAYLAND=OFF
+    cmake --build "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" --target libobs --parallel
+    cmake --install "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" --component Development --prefix "${project_root}/.deps"
   }
 
-  sudo apt-get install ${apt_args} ${_qt_packages}
   log_group
 }

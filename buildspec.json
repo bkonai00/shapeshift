@@ -33,13 +33,13 @@
     },
     "platformConfig": {
         "macos": {
-            "bundleId": "com.xdcast.shapeshift"
+            "bundleId": "com.bkonai00.shapeshift"
         }
     },
     "name": "shapeshift",
     "displayName": "ShapeShift",
     "version": "1.0.0",
-    "author": "XdCast",
-    "website": "https://github.com/xdcast/shapeshift",
-    "email": "support@xdcast.example"
+    "author": "bkonai00",
+    "website": "https://github.com/bkonai00/shapeshift",
+    "email": "bkonai00@gmail.com"
 }

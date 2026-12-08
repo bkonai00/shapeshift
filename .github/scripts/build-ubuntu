@@ -199,6 +199,9 @@ ${_usage_host:-}"
           -DCMAKE_BUILD_TYPE=${config}
           -DCMAKE_INSTALL_PREFIX=/usr
         )
+        if [[ -d ${project_root}/.deps ]] {
+          cmake_args+=(-DCMAKE_PREFIX_PATH=${project_root}/.deps)
+        }
 
         local cmake_version
         read -r _ _ cmake_version <<< "$(cmake --version)"
