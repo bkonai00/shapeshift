@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="ShapeShift for OBS Studio 33"
+           Manufacturer="XdCast"
+           Version="$(var.AppVersion)"
+           UpgradeCode="8E4D7B2A-9C51-4E6A-B4F2-1F6D8E3C7A90"
+           Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="ObsStudioDir" Name="obs-studio">
+        <Directory Id="ObsPluginsDir" Name="plugins">
+          <Directory Id="INSTALLFOLDER" Name="shapeshift" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="PluginFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PluginDir)\**" />
+    </ComponentGroup>
+
+    <Feature Id="MainFeature" Title="ShapeShift OBS Studio 33 Plugin" Level="1">
+      <ComponentGroupRef Id="PluginFiles" />
+    </Feature>
+  </Package>
+</Wix>

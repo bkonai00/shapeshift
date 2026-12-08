@@ -1,0 +1,330 @@
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d mask_image;
+
+uniform float2 source_size;
+uniform float2 center_px;
+uniform float2 half_size_px;
+uniform float2 angle_sincos;
+
+uniform int shape_type;
+uniform float4 corner_radii;
+uniform float feather;
+uniform float invert_mask;
+uniform float outside_opacity;
+
+/* Polygon / Star / Squircle / Diagonal parameters */
+uniform float polygon_sides;
+uniform float star_inner_ratio;
+uniform float shape_roundness;
+uniform float diagonal_strip;
+uniform float diagonal_width;
+uniform float squircle_power;
+
+/* Border parameters */
+uniform float border_enabled;
+uniform float border_width;
+uniform int border_align;
+uniform float4 border_color;
+
+/* Image mask parameters */
+uniform float2 mask_uv_scale;
+uniform float2 mask_uv_offset;
+uniform int mask_channel;
+uniform float mask_threshold;
+uniform float mask_has_texture;
+
+sampler_state textureSampler {
+	Filter    = Linear;
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+};
+
+sampler_state maskSampler {
+	Filter    = Linear;
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = v_in.uv;
+	return vert_out;
+}
+
+float2 rotate_vec(float2 p, float2 sc)
+{
+	/* sc = (sin(a), cos(a)) */
+	return float2(p.x * sc.y + p.y * sc.x, -p.x * sc.x + p.y * sc.y);
+}
+
+float sdf_rounded_box(float2 p, float2 b, float4 radii)
+{
+	/* radii: x=TL, y=TR, z=BR, w=BL; OBS screen Y goes downward */
+	float rx = (p.x >= 0.0) ? ((p.y < 0.0) ? radii.y : radii.z)
+				: ((p.y < 0.0) ? radii.x : radii.w);
+	float r = clamp(rx, 0.0, min(b.x, b.y));
+	float2 q = abs(p) - b + float2(r, r);
+	return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0, 0.0))) - r;
+}
+
+float sdf_ellipse(float2 p, float2 e)
+{
+	float2 eb = max(e, float2(1.0, 1.0));
+	float2 pn = p / eb;
+	float k0 = length(pn);
+	float k1 = length(pn / eb);
+	return (k0 > 1e-6) ? (k0 * (k0 - 1.0) / max(k1, 1e-6)) : -min(eb.x, eb.y);
+}
+
+float sdf_diagonal(float2 p, float strip_mode, float half_w)
+{
+	if (strip_mode > 0.5) {
+		return abs(p.x) - max(half_w, 1.0);
+	}
+	return p.x;
+}
+
+float sdf_polygon_star(float2 p, float outer_r, float sides, float inner_ratio, float roundness)
+{
+	float n = max(sides, 3.0);
+	float r_eff = max(outer_r - roundness, 1.0);
+	float an = 3.14159265359 / n;
+	float sector_w = 2.0 * an;
+
+	/* Convert to Y-up so odd-sided polygons point upward cleanly */
+	float2 ps = float2(p.x, -p.y);
+	float len = length(ps);
+	float a = (len > 1e-6) ? atan2(ps.x, ps.y) : 0.0;
+	float a_pos = a - sector_w * floor(a / sector_w);
+	float a_half = abs(a_pos - an);
+
+	float2 q = float2(sin(a_half), cos(a_half)) * len;
+	float cos_an = cos(an);
+	float2 p1 = float2(r_eff * sin(an), r_eff * cos_an);
+	float2 p0 = float2(0.0, r_eff * cos_an * clamp(inner_ratio, 0.15, 1.0));
+
+	float2 seg = p1 - p0;
+	float seg_len2 = max(dot(seg, seg), 1e-6);
+	float t = clamp(dot(q - p0, seg) / seg_len2, 0.0, 1.0);
+	float2 diff = q - (p0 + seg * t);
+	float s = (diff.y * seg.x - diff.x * seg.y >= 0.0) ? 1.0 : -1.0;
+
+	return s * length(diff) - roundness;
+}
+
+float sdf_arch(float2 p, float2 b, float bottom_round)
+{
+	float bw = max(b.x, 1.0);
+	float bh = max(b.y, 1.0);
+	float arch_r = min(bw, bh);
+
+	/* Top semicircle centered at (0, -bh + arch_r) */
+	float2 top_center = float2(0.0, -bh + arch_r);
+	float d_top = length(p - top_center) - arch_r;
+
+	/* Lower body from y = -bh + arch_r to y = +bh */
+	float body_h = max(0.5 * (2.0 * bh - arch_r), 0.5);
+	float body_cy = bh - body_h;
+	float2 body_p = float2(p.x, p.y - body_cy);
+	float4 body_r = float4(0.0, 0.0, bottom_round, bottom_round);
+	float d_body = sdf_rounded_box(body_p, float2(bw, body_h), body_r);
+
+	return min(d_top, d_body);
+}
+
+float sdf_heart(float2 p, float radius)
+{
+	float r = max(radius, 1.0);
+	float2 hp = float2(abs(p.x), -p.y) / r;
+	hp.y += 0.55;
+
+	float d_norm;
+	if (hp.y + hp.x > 1.0) {
+		float2 dv = hp - float2(0.25, 0.75);
+		d_norm = sqrt(dot(dv, dv)) - 0.35355339;
+	} else {
+		float2 v1 = hp - float2(0.0, 1.0);
+		float2 v2 = hp - 0.5 * max(hp.x + hp.y, 0.0);
+		float m = min(dot(v1, v1), dot(v2, v2));
+		d_norm = sqrt(m) * ((hp.x >= hp.y) ? 1.0 : -1.0);
+	}
+	return d_norm * r;
+}
+
+float sdf_squircle(float2 p, float2 b, float power_n)
+{
+	float2 eb = max(b, float2(1.0, 1.0));
+	float n = clamp(power_n, 1.5, 8.0);
+	float2 pn = abs(p) / eb;
+	float px = pow(max(pn.x, 1e-6), n);
+	float py = pow(max(pn.y, 1e-6), n);
+	float s = pow(px + py, 1.0 / n);
+
+	float2 grad = float2(pow(max(pn.x, 1e-6), n - 1.0), pow(max(pn.y, 1e-6), n - 1.0)) / eb;
+	float g_len = length(grad) * pow(max(s, 1e-6), 1.0 - n);
+	return (s > 1e-5) ? ((s - 1.0) / max(g_len, 1e-6)) : -min(eb.x, eb.y);
+}
+
+float evaluate_shape_sdf(float2 p_rot)
+{
+	if (shape_type == 0) {
+		return sdf_rounded_box(p_rot, half_size_px, corner_radii);
+	} else if (shape_type == 1) {
+		return sdf_ellipse(p_rot, half_size_px);
+	} else if (shape_type == 2) {
+		return sdf_diagonal(p_rot, diagonal_strip, diagonal_width * 0.5);
+	} else if (shape_type == 3) {
+		float poly_r = min(half_size_px.x, half_size_px.y);
+		float2 p_scaled = float2(
+			p_rot.x * (poly_r / max(half_size_px.x, 1.0)),
+			p_rot.y * (poly_r / max(half_size_px.y, 1.0))
+		);
+		return sdf_polygon_star(p_scaled, poly_r, polygon_sides, star_inner_ratio, shape_roundness);
+	} else if (shape_type == 4) {
+		return sdf_arch(p_rot, half_size_px, shape_roundness);
+	} else if (shape_type == 5) {
+		float heart_r = min(half_size_px.x, half_size_px.y) * 1.65;
+		float aspect_scale = max(half_size_px.x, 1.0) / max(half_size_px.y, 1.0);
+		float2 p_heart = float2(p_rot.x / max(aspect_scale, 0.25), p_rot.y);
+		return sdf_heart(p_heart, heart_r);
+	} else {
+		return sdf_squircle(p_rot, half_size_px, squircle_power);
+	}
+}
+
+float4 apply_mask_and_border(float4 src, float mask_alpha, float border_alpha)
+{
+	float effective_alpha = outside_opacity + (1.0 - outside_opacity) * mask_alpha;
+	float out_a = src.a * effective_alpha;
+	float3 src_rgb = (src.a > 1e-5) ? (src.rgb / src.a) : float3(0.0, 0.0, 0.0);
+	float4 masked = float4(src_rgb * out_a, out_a);
+
+	if (border_enabled > 0.5 && border_alpha > 1e-5) {
+		float4 bcol = float4(border_color.rgb * border_alpha, border_alpha);
+		masked = bcol + masked * (1.0 - bcol.a);
+	}
+	return masked;
+}
+
+float4 PSSDFMask(VertData v_in) : TARGET
+{
+	float4 src = image.Sample(textureSampler, v_in.uv);
+	float2 frag_px = v_in.uv * source_size;
+	float2 p_rot = rotate_vec(frag_px - center_px, angle_sincos);
+
+	float d = evaluate_shape_sdf(p_rot);
+	if (invert_mask > 0.5) {
+		d = -d;
+	}
+
+	float aa = max(feather, 1.25);
+	float mask_alpha = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, d);
+
+	float border_alpha = 0.0;
+	if (border_enabled > 0.5 && border_width > 0.01) {
+		float align_offset = 0.0;
+		if (border_align == 0) {
+			align_offset = -0.5 * border_width;
+		} else if (border_align == 2) {
+			align_offset = 0.5 * border_width;
+		}
+		float d_border = abs(d - align_offset) - 0.5 * border_width;
+		border_alpha = (1.0 - smoothstep(-0.75, 0.75, d_border)) * border_color.a;
+	}
+
+	return apply_mask_and_border(src, mask_alpha, border_alpha);
+}
+
+float sample_mask_value(float2 uv_px)
+{
+	float2 p_rot = rotate_vec(uv_px - center_px, angle_sincos);
+	float2 uv_m = p_rot * mask_uv_scale + float2(0.5, 0.5) + mask_uv_offset;
+
+	/* Outside [0, 1] mask texture bounds evaluates to 0 */
+	if (uv_m.x < 0.0 || uv_m.x > 1.0 || uv_m.y < 0.0 || uv_m.y > 1.0) {
+		return 0.0;
+	}
+
+	float4 m = mask_image.Sample(maskSampler, uv_m);
+	if (mask_channel == 0) {
+		return m.a;
+	} else if (mask_channel == 1) {
+		return dot(m.rgb, float3(0.2126, 0.7152, 0.0722));
+	} else if (mask_channel == 2) {
+		return m.r;
+	} else if (mask_channel == 3) {
+		return m.g;
+	} else {
+		return m.b;
+	}
+}
+
+float4 PSImageMask(VertData v_in) : TARGET
+{
+	float4 src = image.Sample(textureSampler, v_in.uv);
+	if (mask_has_texture < 0.5) {
+		return src;
+	}
+
+	float2 frag_px = v_in.uv * source_size;
+	float val = sample_mask_value(frag_px);
+	if (invert_mask > 0.5) {
+		val = 1.0 - val;
+	}
+
+	float half_soft = clamp(feather / 200.0, 0.001, 0.49);
+	float lo = clamp(mask_threshold - half_soft, 0.0, 0.999);
+	float hi = clamp(mask_threshold + half_soft, lo + 0.001, 1.0);
+	float mask_alpha = smoothstep(lo, hi, val);
+
+	float border_alpha = 0.0;
+	if (border_enabled > 0.5 && border_width > 0.1) {
+		float step_px = max(border_width * 0.5, 1.0);
+		float vx0 = sample_mask_value(frag_px - float2(step_px, 0.0));
+		float vx1 = sample_mask_value(frag_px + float2(step_px, 0.0));
+		float vy0 = sample_mask_value(frag_px - float2(0.0, step_px));
+		float vy1 = sample_mask_value(frag_px + float2(0.0, step_px));
+		if (invert_mask > 0.5) {
+			vx0 = 1.0 - vx0;
+			vx1 = 1.0 - vx1;
+			vy0 = 1.0 - vy0;
+			vy1 = 1.0 - vy1;
+		}
+		float avg_nbr = 0.25 * (vx0 + vx1 + vy0 + vy1);
+		float edge_band = clamp(abs(val - avg_nbr) * 3.0, 0.0, 1.0);
+		if (border_align == 0) {
+			edge_band *= step(mask_threshold, val);
+		} else if (border_align == 2) {
+			edge_band *= step(val, mask_threshold);
+		}
+		border_alpha = edge_band * border_color.a;
+	}
+
+	return apply_mask_and_border(src, mask_alpha, border_alpha);
+}
+
+technique DrawSDF
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSSDFMask(v_in);
+	}
+}
+
+technique DrawImage
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSImageMask(v_in);
+	}
+}
