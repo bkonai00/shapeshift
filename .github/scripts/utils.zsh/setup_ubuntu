@@ -88,7 +88,7 @@ if (( ! (${skips[(Ie)all]} + ${skips[(Ie)deps]}) )) {
       -DENABLE_HEVC=OFF \
       -DENABLE_PULSEAUDIO=OFF \
       -DENABLE_WAYLAND=OFF
-    cmake --build "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" --target libobs --parallel
+    cmake --build "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" --target obs-frontend-api --parallel
     cmake --install "${project_root}/.deps/obs-studio-${obs_ver}/build_${target##*-}" --component Development --prefix "${project_root}/.deps"
   }
 
