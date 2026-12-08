@@ -163,6 +163,9 @@ ${_usage_host:-}"
   }
 
   log_group "Archiving ${product_name}..."
+  local _tarflags='cJf'
+  if (( _loglevel > 1 || ${+CI} )) _tarflags="v${_tarflags}"
+
   local component file_suffix
   for component file_suffix (Modern '' Legacy '-legacy') {
     local output_name="${product_name}-${product_version}-${target##*-}-ubuntu-gnu${file_suffix}"
